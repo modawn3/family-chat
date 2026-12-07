@@ -44,7 +44,10 @@ public final class Api {
                 todos = new JSONArray();     // 할 일(업데이트 006)·알림(008) 전이면 빈 목록
             }
 
+            JSONObject klass = fetchClass(access, f, now, day);
+
             JSONObject snap = new JSONObject();
+            if (klass != null) snap.put("klass", klass);
             snap.put("events", events);
             snap.put("memos", memos);
             snap.put("todos", todos);
@@ -71,6 +74,44 @@ public final class Api {
             Store.setLastError(c, "network");
             return NETWORK_ERROR;
         }
+    }
+
+    /**
+     * 학급 출결(업데이트 010): 명단이 있는 계정만. 오늘 기준 40일 전 ~ 30일 후 기록을 이름과 함께.
+     * 표가 없거나 명단이 비었으면 null (위젯에 출결 줄이 안 나옴)
+     */
+    private static JSONObject fetchClass(String access, java.text.SimpleDateFormat f, long now, long day) throws Exception {
+        JSONArray students, att;
+        try {
+            students = get(access, "/rest/v1/class_students?select=id,num,name&active=eq.true&order=num");
+            if (students.length() == 0) return null;
+            att = get(access, "/rest/v1/class_attendance?select=student_id,date,status,kind,reason"
+                    + "&date=gte." + f.format(new java.util.Date(now - 40 * day)) + "&date=lte." + f.format(new java.util.Date(now + 30 * day)));
+        } catch (AuthException e) {
+            throw e;
+        } catch (Exception e) {
+            return null;
+        }
+        JSONObject byId = new JSONObject();
+        for (int i = 0; i < students.length(); i++) byId.put(students.getJSONObject(i).getString("id"), students.getJSONObject(i));
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < att.length(); i++) {
+            JSONObject r = att.getJSONObject(i);
+            JSONObject st = byId.optJSONObject(r.optString("student_id"));
+            if (st == null) continue;   // 명단에서 빠진 학생
+            JSONObject o = new JSONObject();
+            o.put("date", r.optString("date"));
+            o.put("status", r.optString("status"));
+            o.put("kind", r.isNull("kind") ? JSONObject.NULL : r.optString("kind"));
+            o.put("reason", r.isNull("reason") ? JSONObject.NULL : r.optString("reason"));
+            o.put("num", st.optInt("num"));
+            o.put("name", st.optString("name"));
+            out.put(o);
+        }
+        JSONObject k = new JSONObject();
+        k.put("count", students.length());
+        k.put("att", out);
+        return k;
     }
 
     static class AuthException extends Exception {}

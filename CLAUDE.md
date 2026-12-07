@@ -76,6 +76,9 @@ supabase/move-calendar/*.sql    예전 개인 달력 프로젝트 → 이 프로
 - `remind smallint|null` (업데이트 008) — `events`·`todos`·`event_series` 에 있음. 몇 분 전 알림(null = 알림 없음, 기본). 시간 없는 일정·할 일은 그날 오전 9시 기준.
   안드로이드 「나의 달력」 앱(1.4.0~)이 `Reminders.java` 로 휴대폰 안에서 AlarmManager 로 울림(서버 푸시 아님). 내 달력 일정·할 일 입력 칸 「알림」에서 고름
 - `todos(id, user_id, title, done, done_at, due date|null, cat, note, updated_at)` — 할 일(업데이트 006), 본인 것만. 내 달력 「할 일」 탭, due 가 있으면 달력 칸에 ☐ 표시. 위젯에는 아직 안 나옴
+- `class_students(id, user_id, num, name, active)`, `class_attendance(id, user_id, student_id, date, status absent|late|early|result, kind sick|unexcused|other|approved|null, reason)` — 학급 출결(업데이트 010), 본인 것만.
+  명단이 있는 계정에만 내 달력 「출결」 탭이 보임(기록 없는 학생 = 출석). 학생 이름은 DB 에만(저장소 Public 이라 절대 커밋 금지).
+  안드로이드 위젯(1.5.0~)은 snapshot 의 `klass` 로 달력 칸에 "결1 지1", 아래에 「오늘 출결」 줄 표시(누르면 action=attend)
 - `holidays(date PK, name, source)`, `weather(date PK, code, wf, tmin, tmax, pop, src)` — 로그인한 사람은 읽기만, 함수가 씀
 - 가족 달력(`chat.events`)도 `public.holidays` 를 읽어 공휴일 표시(없으면 양력 고정 공휴일만)
 - 쓰기할 때 항상 `updated_at` 갱신 — 개인 달력은 "개수 + 최신 updated_at" 으로 변경 여부를 확인함

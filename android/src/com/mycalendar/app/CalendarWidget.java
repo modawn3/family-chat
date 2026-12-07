@@ -164,6 +164,8 @@ public class CalendarWidget extends AppWidgetProvider {
         Map<String, List<Item>> byDate = new HashMap<String, List<Item>>();
         JSONObject holidays = new JSONObject(), weather = new JSONObject();
         boolean hasData = false;
+        JSONObject klass = null;
+        Map<String, List<JSONObject>> attByDate = new HashMap<String, List<JSONObject>>();
         try {
             String raw = Store.snapshot(c);
             if (raw != null) {
@@ -193,6 +195,15 @@ public class CalendarWidget extends AppWidgetProvider {
                     it.title = t.length() == 0 ? "메모" : t;
                     it.cat = o.optString("cat", "etc");
                     add(byDate, o.optString("date"), it);
+                }
+                klass = s.optJSONObject("klass");
+                JSONArray at = klass == null ? null : klass.optJSONArray("att");
+                for (int i = 0; at != null && i < at.length(); i++) {
+                    JSONObject o = at.getJSONObject(i);
+                    String key = o.optString("date");
+                    List<JSONObject> l = attByDate.get(key);
+                    if (l == null) { l = new ArrayList<JSONObject>(); attByDate.put(key, l); }
+                    l.add(o);
                 }
                 JSONObject h = s.optJSONObject("holidays");
                 if (h != null) holidays = h;
@@ -253,6 +264,15 @@ public class CalendarWidget extends AppWidgetProvider {
                     sb.setSpan(new ForegroundColorSpan(holidayColor), s0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     sb.setSpan(new RelativeSizeSpan(0.92f), s0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
+                // 학급 출결: "결1 지2"
+                List<JSONObject> atl = attByDate.get(key);
+                if (atl != null && !atl.isEmpty()) {
+                    if (sb.length() > 0) sb.append("\n");
+                    int s0 = sb.length();
+                    sb.append(attShort(atl, false));
+                    sb.setSpan(new ForegroundColorSpan(inMonth ? holidayColor : faint), s0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), s0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
                 List<Item> items = byDate.get(key);
                 if (items != null) {
                     int shown = 0;
@@ -304,6 +324,46 @@ public class CalendarWidget extends AppWidgetProvider {
         app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         v.setOnClickPendingIntent(R.id.title, PendingIntent.getActivity(c, 6, app, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
 
+        // 학급 출결: 오늘 한 줄 (누르면 앱의 출결 탭)
+        if (klass != null && klass.optInt("count") > 0) {
+            List<JSONObject> tl = attByDate.get(today);
+            SpannableStringBuilder al = new SpannableStringBuilder();
+            al.append("오늘 출결");
+            al.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, al.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (tl == null || tl.isEmpty()) {
+                int s0 = al.length();
+                al.append(" · ").append(String.valueOf(klass.optInt("count"))).append("명 모두 출석");
+                al.setSpan(new ForegroundColorSpan(muted), s0, al.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } else {
+                Collections.sort(tl, new Comparator<JSONObject>() {
+                    public int compare(JSONObject a, JSONObject b) { return a.optInt("num") - b.optInt("num"); }
+                });
+                for (JSONObject o : tl) {
+                    al.append(" · ");
+                    int s0 = al.length();
+                    al.append(attLabel(o.optString("status")));
+                    al.setSpan(new ForegroundColorSpan("absent".equals(o.optString("status")) ? holidayColor : c.getColor(R.color.c_etc)), s0, al.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    al.append(" ").append(o.optString("name"));
+                    String why = o.isNull("reason") ? "" : o.optString("reason", "");
+                    if (why.length() > 0) {
+                        int s1 = al.length();
+                        al.append("(").append(why.split("\n")[0]).append(")");
+                        al.setSpan(new ForegroundColorSpan(muted), s1, al.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    }
+                }
+            }
+            v.setTextViewText(R.id.att_line, al);
+            v.setViewVisibility(R.id.att_line, View.VISIBLE);
+            Intent att = new Intent(c, MainActivity.class);
+            att.setAction("attend-today");
+            att.putExtra("date", today);
+            att.putExtra("action", "attend");
+            att.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            v.setOnClickPendingIntent(R.id.att_line, PendingIntent.getActivity(c, 8, att, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        } else {
+            v.setViewVisibility(R.id.att_line, View.GONE);
+        }
+
         // 안내 문구
         String msg = notice;
         if (msg == null && !hasData) msg = "앱을 열어 로그인해 주세요";
@@ -315,6 +375,27 @@ public class CalendarWidget extends AppWidgetProvider {
             v.setViewVisibility(R.id.notice, View.GONE);
         }
         return v;
+    }
+
+    static String attLabel(String status) {
+        if ("absent".equals(status)) return "결석";
+        if ("late".equals(status)) return "지각";
+        if ("early".equals(status)) return "조퇴";
+        if ("result".equals(status)) return "결과";
+        return "출석";
+    }
+
+    /** "결1 지2" */
+    static String attShort(List<JSONObject> l, boolean longForm) {
+        StringBuilder b = new StringBuilder();
+        for (String k : new String[]{"absent", "late", "early", "result"}) {
+            int n = 0;
+            for (JSONObject o : l) if (k.equals(o.optString("status"))) n++;
+            if (n == 0) continue;
+            if (b.length() > 0) b.append(" ");
+            b.append(longForm ? attLabel(k) + " " : attLabel(k).substring(0, 1)).append(n);
+        }
+        return b.toString();
     }
 
     static void add(Map<String, List<Item>> map, String date, Item it) {

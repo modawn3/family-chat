@@ -173,6 +173,33 @@ a.btn { color: var(--ink); text-decoration: none; display: inline-flex; align-it
 .todo-done .btn { margin-top: 8px; }
 .todo-chip::before { content: "☐ "; }
 #todoDue[aria-invalid="true"] { border-color: var(--holiday); }
+/* 출결 */
+.att-sum { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.att-sum b { color: var(--ink); font-weight: 600; }
+.att-hint { margin: 0; font-size: 12px; color: var(--muted); }
+.att-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.att-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: var(--surface); padding: 8px 10px; min-height: 40px; }
+.att-row:first-child { border-top: 0; }
+.att-row:hover { background: var(--surface-2); }
+.att-row[aria-expanded="true"] { background: var(--accent-soft); }
+.att-row .no { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-align: right; }
+.att-row .nm { font-weight: 500; overflow-wrap: anywhere; }
+.att-row .nm small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att-badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent; color: var(--muted); white-space: nowrap; }
+.att-badge.absent { color: var(--holiday); border-color: var(--holiday); background: color-mix(in srgb, var(--holiday) 10%, transparent); font-weight: 600; }
+.att-badge.late, .att-badge.early, .att-badge.result { color: var(--etc); border-color: var(--etc); background: color-mix(in srgb, var(--etc) 10%, transparent); font-weight: 600; }
+.att-edit { border-top: 1px solid var(--line); background: var(--surface-2); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13px; min-height: 34px; }
+.seg button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.att-box summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 4px 0; }
+.att-box[open] summary { margin-bottom: 8px; }
+.att-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.att-table th, .att-table td { border-bottom: 1px solid var(--line); padding: 5px 4px; text-align: center; font-variant-numeric: tabular-nums; }
+.att-table th:nth-child(2), .att-table td:nth-child(2) { text-align: left; }
+.att-table th { font-weight: 500; color: var(--muted); font-size: 12px; }
+.att-log { margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+.ev.att-chip { background: transparent; color: var(--holiday); border: 0; padding-left: 0; font-weight: 600; }
 .empty { color: var(--muted); font-size: 13px; padding: 14px; border: 1px dashed var(--line); border-radius: 8px; text-align: center; }
 
 form.editor { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
@@ -270,6 +297,7 @@ html, body { margin: 0; }
       <button class="tab" role="tab" id="tabDay" aria-selected="true">일정</button>
       <button class="tab" role="tab" id="tabMemo" aria-selected="false">메모장</button>
       <button class="tab" role="tab" id="tabTodo" aria-selected="false" hidden>할 일</button>
+      <button class="tab" role="tab" id="tabAtt" aria-selected="false" hidden>출결</button>
     </div>
 
     <!-- 일정 탭 -->
@@ -343,6 +371,26 @@ html, body { margin: 0; }
           <button type="button" class="btn danger" id="todoDelete" hidden>삭제</button>
         </div>
       </form>
+    </div>
+
+    <!-- 출결 탭 (학생 명단이 있는 계정에만 보임) -->
+    <div class="pane" id="paneAtt" hidden>
+      <div>
+        <h2 class="day-title" id="attTitle"></h2>
+        <div class="att-sum" id="attSum"></div>
+      </div>
+      <p class="att-hint">기록이 없는 학생은 출석이에요. 이름을 눌러 결석·지각·조퇴·결과와 사유를 적으세요.</p>
+      <div class="att-list" id="attList"></div>
+      <details class="att-box" id="attMonthBox">
+        <summary id="attMonthSum">이번 달 요약</summary>
+        <div id="attMonth"></div>
+      </details>
+      <details class="att-box" id="attRosterBox">
+        <summary>학생 명단 고치기</summary>
+        <div class="field"><label for="attRoster">한 줄에 한 명씩 "번호 이름" (예: 1 강수빈). 빠진 학생은 목록에서만 숨기고 기록은 남겨요.</label>
+          <textarea id="attRoster" class="memo-body" spellcheck="false"></textarea></div>
+        <div class="actions"><button type="button" class="btn primary" id="attRosterSave">명단 저장</button></div>
+      </details>
     </div>
 
     <!-- 메모장 탭 -->
@@ -451,7 +499,9 @@ const state = {
   editingEvent: null, editingMemo: null, editingTodo: null, memoQuery: "",
   holidaysUpdated: null, weather: {},
   series: {}, seriesOk: false,         // 고정(반복) 일정 규칙 (업데이트 5 전이면 seriesOk=false → 반복 입력 숨김)
-  remindOk: false                      // 알림 칸 (업데이트 8 전이면 false → 알림 입력 숨김)
+  remindOk: false,                     // 알림 칸 (업데이트 8 전이면 false → 알림 입력 숨김)
+  // 학급 출결 (업데이트 10). 명단이 있는 계정(선생님)에만 탭이 보임. 기록이 없으면 출석
+  att: { ok: false, students: [], records: [], open: null }
 };
 state.view.setDate(1);
 
@@ -483,10 +533,11 @@ function needsRange(view) {
 // 아주 작은 요청 3개로 "바뀐 게 있는지" 확인 (개수 + 마지막 수정 시각)
 async function changeSignature() {
   const q = t => sb.from(t).select("updated_at", { count: "exact" }).order("updated_at", { ascending: false }).limit(1);
-  const [e, m, w, t] = await Promise.all([q("events"), q("memos"), q("weather"), q("todos")]);
+  const [e, m, w, t, a, s] = await Promise.all([q("events"), q("memos"), q("weather"), q("todos"), q("class_attendance"), q("class_students")]);
   if (e.error || m.error) return null;
   const top = r => (r.data && r.data[0] ? r.data[0].updated_at : "");
-  return JSON.stringify([e.count, top(e), m.count, top(m), w.error ? "" : top(w), t.error ? "" : [t.count, top(t)]]);
+  const cnt = r => r.error ? "" : [r.count, top(r)];
+  return JSON.stringify([e.count, top(e), m.count, top(m), w.error ? "" : top(w), cnt(t), cnt(a), cnt(s)]);
 }
 
 const Store = {
@@ -509,14 +560,16 @@ const Store = {
       this.mode = "cloud"; showStatus(); return;      // 바뀐 것 없음
     }
     const [from, to] = monthRange(state.view, 2, 3);   // 보고 있는 달 기준 2달 전 ~ 3달 후
-    const [ev, me, ho, wx, se, td, rm] = await Promise.all([
+    const [ev, me, ho, wx, se, td, rm, cs, ca] = await Promise.all([
       sb.from("events").select("*").gte("date", from).lte("date", to),
       sb.from("memos").select("*"),
       (force || holidaysDue) ? sb.from("holidays").select("date,name,updated_at") : Promise.resolve(null),
       sb.from("weather").select("date,code,wf,tmin,tmax,pop"),
       sb.from("event_series").select("*"),
       sb.from("todos").select("*"),
-      sb.from("todos").select("remind").limit(1)          // 알림 칸이 있는지(업데이트 8) 확인
+      sb.from("todos").select("remind").limit(1),         // 알림 칸이 있는지(업데이트 8) 확인
+      sb.from("class_students").select("*").order("num"),  // 출결(업데이트 10) 전이면 오류 → 탭 숨김
+      sb.from("class_attendance").select("*").gte("date", from).lte("date", to)
     ]);
     if (ev.error || me.error) { this.mode = "error"; showStatus(); return; }
     Sync.sig = sig; Sync.from = from; Sync.to = to; Sync.ready = true;
@@ -543,6 +596,11 @@ const Store = {
     if (!td.error) state.todos = td.data.map(fromRow.todos);
     document.getElementById("tabTodo").hidden = !state.todoOk;
     state.remindOk = !rm.error;
+    state.att.students = cs.error ? [] : cs.data;
+    state.att.records = cs.error || ca.error ? [] : ca.data;
+    state.att.ok = state.att.students.some(x => x.active);
+    document.getElementById("tabAtt").hidden = !state.att.ok;
+    if (!state.att.ok && !document.getElementById("paneAtt").hidden) switchTab("day");
     document.querySelectorAll(".remind-box").forEach(x => x.hidden = !state.remindOk);
     this.mode = "cloud";
     showStatus(); render(); renderMemos(); renderTodos();
@@ -574,7 +632,8 @@ function notifyAndroid() {
       events: state.events.map(e => ({ id: e.id, date: e.date, title: e.title, start_time: e.start || null, cat: e.cat, remind: e.remind ?? null })),
       memos: state.memos.filter(m => m.date).map(m => ({ id: m.id, date: m.date, title: m.title || null, body: m.body || null, cat: m.cat })),
       todos: state.todos.filter(t => !t.done && t.due).map(t => ({ id: t.id, due: t.due, title: t.title, cat: t.cat, remind: t.remind ?? null })),
-      holidays: { ...HOLIDAYS }, weather: state.weather, updated: Date.now()
+      holidays: { ...HOLIDAYS }, weather: state.weather, updated: Date.now(),
+      klass: state.att.ok ? attForWidget() : null
     }));
   } catch (e) { console.warn("앱에 자료 넘기기 실패", e); }
 }
@@ -744,6 +803,8 @@ document.getElementById("loginForm").addEventListener("submit", async e => {
 document.getElementById("logoutBtn").addEventListener("click", async () => {
   await sb.auth.signOut();
   state.events = []; state.memos = []; state.todos = [];
+  state.att = { ok: false, students: [], records: [], open: null };
+  document.getElementById("tabAtt").hidden = true;
   if (AB) { try { AB.loggedOut(); } catch (e) {} }
   showApp(null);
 });
@@ -826,7 +887,8 @@ function renderCalendar() {
     const evs = eventsOn(key);
     const mms = memosOn(key);
     const tds = todosOn(key);
-    cell.setAttribute("aria-label", `${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW_KO[d.getDay()]}요일${hol ? ", " + hol : ""}${evs.length ? ", 일정 " + evs.length + "개" : ""}${tds.length ? ", 할 일 " + tds.length + "개" : ""}${mms.length ? ", 메모 " + mms.length + "개" : ""}`);
+    const atts = attOn(key);
+    cell.setAttribute("aria-label", `${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW_KO[d.getDay()]}요일${hol ? ", " + hol : ""}${atts.length ? ", 출결 기록 " + atts.length + "명" : ""}${evs.length ? ", 일정 " + evs.length + "개" : ""}${tds.length ? ", 할 일 " + tds.length + "개" : ""}${mms.length ? ", 메모 " + mms.length + "개" : ""}`);
 
     const top = document.createElement("div");
     top.className = "top";
@@ -847,6 +909,7 @@ function renderCalendar() {
     cell.appendChild(top);
 
     const chips = [
+      ...(atts.length ? [{ cls: "ev att-chip", cat: "etc", text: attShort(atts) }] : []),
       ...evs.map(e => ({ cls: "ev", cat: e.cat, text: (e.start ? e.start + " " : "") + e.title })),
       ...tds.map(t => ({ cls: "ev todo-chip", cat: t.cat, text: t.title })),
       ...mms.map(m => ({ cls: "ev memo-chip", cat: m.cat, text: "메모 · " + memoLabel(m) }))
@@ -886,7 +949,8 @@ function renderDay() {
   const evs = eventsOn(state.selected);
   const mms = memosOn(state.selected);
   const tds = todosOn(state.selected);
-  if (!evs.length && !mms.length && !tds.length) {
+  const atts = attOn(state.selected);
+  if (!evs.length && !mms.length && !tds.length && !atts.length) {
     list.innerHTML = '<div class="empty">이 날은 일정이 없어요.<br>아래에서 바로 추가할 수 있어요.</div>';
     return;
   }
@@ -911,7 +975,18 @@ function renderDay() {
     b.addEventListener("click", () => { switchTab("todo"); editTodo(t.id); });
     return b;
   });
-  list.replaceChildren(...todoItems, ...memoItems, ...evs.map(e => {
+  const attItems = atts.length ? [(() => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "item"; b.style.setProperty("--c", "var(--holiday)");
+    const tm = document.createElement("span"); tm.className = "time"; tm.textContent = "출결";
+    const title = document.createElement("span"); title.className = "t"; title.textContent = attShort(atts, true);
+    const note = document.createElement("span"); note.className = "n";
+    note.textContent = atts.map(r => { const st = studentOf(r); return (st ? st.name : "?") + " " + ATT[r.status] + (r.reason ? "(" + r.reason.split("\n")[0] + ")" : ""); }).join(", ");
+    b.append(tm, title, note);
+    b.addEventListener("click", () => switchTab("att"));
+    return b;
+  })()] : [];
+  list.replaceChildren(...attItems, ...todoItems, ...memoItems, ...evs.map(e => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "item"; b.style.setProperty("--c", catColor(e.cat));
     const t = document.createElement("span"); t.className = "time";
@@ -1059,7 +1134,7 @@ function renderCatPicker(boxId, name) {
 const getCat = name => (document.querySelector(`input[name="${name}"]:checked`) || {}).value || "etc";
 const setCat = (name, v) => { const r = document.querySelector(`input[name="${name}"][value="${v}"]`); if (r) r.checked = true; };
 
-function render() { renderCalendar(); renderDay(); }
+function render() { renderCalendar(); renderDay(); renderAtt(); }
 
 /* =========================================================
    5. 동작(이벤트 처리)
@@ -1069,7 +1144,9 @@ function selectDate(key) {
   const d = parseYmd(key);
   if (d.getMonth() !== state.view.getMonth() || d.getFullYear() !== state.view.getFullYear()) state.view = new Date(d.getFullYear(), d.getMonth(), 1);
   resetEventForm();
-  switchTab("day");
+  const onAtt = !document.getElementById("paneAtt").hidden;
+  state.att.open = null;
+  switchTab(onAtt ? "att" : "day");
   render();
 }
 
@@ -1398,9 +1475,211 @@ twoStep(document.getElementById("memoDelete"), async () => {
 });
 document.getElementById("memoSearch").addEventListener("input", e => { state.memoQuery = e.target.value; renderMemos(); });
 
+/* =========================================================
+   학급 출결 (업데이트 10): 학생 명단이 있는 계정에만 「출결」 탭이 보임.
+   기록이 없는 학생은 출석. 결석·지각·조퇴·결과만 한 줄씩 저장
+   ========================================================= */
+const ATT = { present: "출석", absent: "결석", late: "지각", early: "조퇴", result: "결과" };
+const ATT_KIND = { sick: "질병", unexcused: "미인정", other: "기타", approved: "출석인정" };
+const ATT_ORDER = ["absent", "late", "early", "result"];
+const studentOf = r => state.att.students.find(x => x.id === r.student_id) || null;
+const activeStudents = () => state.att.students.filter(x => x.active).sort((a, b) => a.num - b.num);
+function attOn(dateStr) {
+  if (!state.att.ok) return [];
+  return state.att.records.filter(r => r.date === dateStr)
+    .sort((a, b) => ((studentOf(a) || {}).num || 0) - ((studentOf(b) || {}).num || 0));
+}
+// "결1 지2" (달력 칸) / "결석 1 · 지각 2" (긴 글)
+function attShort(recs, long) {
+  const parts = ATT_ORDER.map(k => [k, recs.filter(r => r.status === k).length]).filter(x => x[1]);
+  return long ? parts.map(([k, n]) => `${ATT[k]} ${n}`).join(" · ") : parts.map(([k, n]) => ATT[k][0] + n).join(" ");
+}
+function attDetail(r) {
+  return [r.kind ? ATT_KIND[r.kind] : "", r.reason ? r.reason.replace(/\s+/g, " ") : ""].filter(Boolean).join(" · ");
+}
+// 안드로이드 위젯용 (오늘 앞뒤 기록, 이름 포함)
+function attForWidget() {
+  return {
+    count: activeStudents().length,
+    att: state.att.records.map(r => { const st = studentOf(r) || {}; return { date: r.date, status: r.status, kind: r.kind || null, reason: r.reason || null, num: st.num || 0, name: st.name || "" }; })
+  };
+}
+
+function renderAtt() {
+  if (!state.att.ok) return;
+  const d = parseYmd(state.selected);
+  document.getElementById("attTitle").textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW_KO[d.getDay()]}요일 출결`;
+  const students = activeStudents();
+  const recs = attOn(state.selected);
+  const byStudent = {};
+  recs.forEach(r => byStudent[r.student_id] = r);
+  const absent = recs.filter(r => r.status === "absent" && byStudent[r.student_id]).length;
+  const sum = document.getElementById("attSum");
+  const off = HOLIDAYS[state.selected] || d.getDay() === 0 || d.getDay() === 6;
+  if (!recs.length) sum.textContent = `${students.length}명 모두 출석` + (off ? " (쉬는 날)" : "");
+  else {
+    sum.innerHTML = "";
+    const b = document.createElement("b"); b.textContent = `출석 ${students.length - absent}명`;
+    sum.append(`${students.length}명 중 `, b, " · " + attShort(recs, true));
+  }
+
+  const list = document.getElementById("attList");
+  const rows = [];
+  for (const st of students) {
+    const r = byStudent[st.id];
+    const row = document.createElement("button");
+    row.type = "button"; row.className = "att-row";
+    row.setAttribute("aria-expanded", String(state.att.open === st.id));
+    const no = document.createElement("span"); no.className = "no"; no.textContent = st.num;
+    const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = st.name;
+    if (r && attDetail(r)) { const sm = document.createElement("small"); sm.textContent = attDetail(r); nm.appendChild(sm); }
+    const badge = document.createElement("span");
+    badge.className = "att-badge" + (r ? " " + r.status : "");
+    badge.textContent = r ? ATT[r.status] : "출석";
+    row.append(no, nm, badge);
+    row.setAttribute("aria-label", `${st.num}번 ${st.name}, ${r ? ATT[r.status] : "출석"}${r && attDetail(r) ? ", " + attDetail(r) : ""}`);
+    row.addEventListener("click", () => { state.att.open = state.att.open === st.id ? null : st.id; renderAtt(); });
+    rows.push(row);
+    if (state.att.open === st.id) rows.push(attEditor(st, r));
+  }
+  list.replaceChildren(...rows);
+  if (!students.length) list.innerHTML = '<div class="empty">학생 명단이 비어 있어요. 아래 「학생 명단 고치기」에서 넣어 주세요.</div>';
+  renderAttMonth();
+  if (document.activeElement && document.activeElement.id === "attRoster") return;
+  document.getElementById("attRoster").value = students.map(x => `${x.num} ${x.name}`).join("\n");
+}
+
+function attEditor(st, r) {
+  const box = document.createElement("div");
+  box.className = "att-edit";
+  let status = r ? r.status : "present", kind = r ? r.kind : null;
+  const seg = document.createElement("div"); seg.className = "seg"; seg.setAttribute("aria-label", "출결");
+  const kseg = document.createElement("div"); kseg.className = "seg"; kseg.setAttribute("aria-label", "구분");
+  const kField = document.createElement("div"); kField.className = "field";
+  const kl = document.createElement("span"); kl.className = "lbl"; kl.textContent = "구분 (선택)";
+  kField.append(kl, kseg);
+  const paint = () => {
+    seg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === status)));
+    kseg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === kind)));
+    kField.hidden = status === "present";
+    rField.hidden = status === "present";
+  };
+  for (const [k, label] of Object.entries(ATT)) {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.v = k; b.textContent = label;
+    b.addEventListener("click", () => { status = k; paint(); if (k !== "present") reason.focus(); });
+    seg.appendChild(b);
+  }
+  for (const [k, label] of Object.entries(ATT_KIND)) {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.v = k; b.textContent = label;
+    b.addEventListener("click", () => { kind = kind === k ? null : k; paint(); });
+    kseg.appendChild(b);
+  }
+  const rField = document.createElement("div"); rField.className = "field";
+  const rl = document.createElement("label"); rl.textContent = "사유 메모"; rl.htmlFor = "attReason";
+  const reason = document.createElement("input"); reason.type = "text"; reason.id = "attReason"; reason.maxLength = 200;
+  reason.placeholder = "예: 감기로 병원 진료, 체험학습"; reason.value = r && r.reason ? r.reason : "";
+  rField.append(rl, reason);
+  const actions = document.createElement("div"); actions.className = "actions";
+  const save = document.createElement("button"); save.type = "button"; save.className = "btn primary"; save.textContent = "저장";
+  const close = document.createElement("button"); close.type = "button"; close.className = "btn"; close.textContent = "닫기";
+  actions.append(save, close);
+  box.append(seg, kField, rField, actions);
+  paint();
+  close.addEventListener("click", () => { state.att.open = null; renderAtt(); });
+  reason.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); save.click(); } });
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    const ok = await saveAtt(st, status, kind, reason.value.trim());
+    save.disabled = false;
+    if (ok) { state.att.open = null; render(); toast(`${st.name} · ${ATT[status]} 저장했어요`); }
+  });
+  return box;
+}
+
+async function saveAtt(st, status, kind, reason) {
+  const date = state.selected;
+  const old = state.att.records.find(r => r.student_id === st.id && r.date === date);
+  if (status === "present") {
+    if (!old) return true;
+    const { error } = await sb.from("class_attendance").delete().eq("student_id", st.id).eq("date", date);
+    if (error) { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); return false; }
+    state.att.records = state.att.records.filter(r => r !== old);
+  } else {
+    const row = { student_id: st.id, date, status, kind: kind || null, reason: reason || null, updated_at: nowIso() };
+    const { data, error } = await sb.from("class_attendance").upsert(row, { onConflict: "student_id,date" }).select().single();
+    if (error) { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); return false; }
+    state.att.records = state.att.records.filter(r => r !== old).concat(data);
+  }
+  notifyAndroid();
+  return true;
+}
+
+// 선택한 날짜가 있는 달의 요약: 학생별 횟수 + 날짜별 기록
+function renderAttMonth() {
+  const d = parseYmd(state.selected);
+  const prefix = state.selected.slice(0, 7);
+  document.getElementById("attMonthSum").textContent = `${d.getMonth() + 1}월 요약`;
+  const recs = state.att.records.filter(r => r.date.startsWith(prefix))
+    .sort((a, b) => a.date.localeCompare(b.date) || ((studentOf(a) || {}).num || 0) - ((studentOf(b) || {}).num || 0));
+  const box = document.getElementById("attMonth");
+  if (!recs.length) { box.innerHTML = '<div class="empty">이 달에는 결석·지각·조퇴·결과 기록이 없어요.</div>'; return; }
+  const per = new Map();
+  for (const r of recs) {
+    const st = studentOf(r); if (!st) continue;
+    if (!per.has(st.id)) per.set(st.id, { st, absent: 0, late: 0, early: 0, result: 0 });
+    per.get(st.id)[r.status]++;
+  }
+  const table = document.createElement("table"); table.className = "att-table";
+  table.innerHTML = "<thead><tr><th>번호</th><th>이름</th><th>결석</th><th>지각</th><th>조퇴</th><th>결과</th></tr></thead>";
+  const tb = document.createElement("tbody");
+  [...per.values()].sort((a, b) => a.st.num - b.st.num).forEach(p => {
+    const tr = document.createElement("tr");
+    [p.st.num, p.st.name, ...ATT_ORDER.map(k => p[k] || "")].forEach(v => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+    tb.appendChild(tr);
+  });
+  table.appendChild(tb);
+  const log = document.createElement("ul"); log.className = "att-log";
+  for (const r of recs) {
+    const st = studentOf(r), x = parseYmd(r.date);
+    const li = document.createElement("li");
+    li.textContent = `${x.getMonth() + 1}/${x.getDate()}(${DOW_KO[x.getDay()]}) ${st ? st.name : "?"} ${ATT[r.status]}` + (attDetail(r) ? " · " + attDetail(r) : "");
+    log.appendChild(li);
+  }
+  box.replaceChildren(table, log);
+}
+
+// 명단 고치기: "번호 이름" 줄. 같은 번호는 이름만 고침, 빠진 번호는 숨김(기록은 남김)
+document.getElementById("attRosterSave").addEventListener("click", async () => {
+  const lines = document.getElementById("attRoster").value.split("\n").map(x => x.trim()).filter(Boolean);
+  const want = [];
+  for (const line of lines) {
+    const m = line.match(/^(\d{1,3})[\s.,)번]*\s*(.+)$/);
+    if (!m) { toast(`"${line}" 줄을 읽지 못했어요. 예: 1 강수빈`); return; }
+    want.push({ num: Number(m[1]), name: m[2].trim() });
+  }
+  const nums = want.map(x => x.num);
+  if (new Set(nums).size !== nums.length) { toast("같은 번호가 두 번 있어요."); return; }
+  if (!want.length) { toast("명단이 비어 있어요."); return; }
+  const btn = document.getElementById("attRosterSave"); btn.disabled = true;
+  const now = nowIso(), ups = [];
+  for (const w of want) {
+    const cur = state.att.students.find(x => x.active && x.num === w.num)
+      || state.att.students.find(x => !x.active && x.num === w.num && x.name === w.name);
+    if (cur) { if (cur.name !== w.name || !cur.active) ups.push({ id: cur.id, num: w.num, name: w.name, active: true, updated_at: now }); }
+    else ups.push({ id: uid(), num: w.num, name: w.name, active: true, updated_at: now });
+  }
+  for (const x of state.att.students) if (x.active && !nums.includes(x.num)) ups.push({ id: x.id, num: x.num, name: x.name, active: false, updated_at: now });
+  const { error } = ups.length ? await sb.from("class_students").upsert(ups) : { error: null };
+  btn.disabled = false;
+  if (error) { toast("명단을 저장하지 못했어요."); return; }
+  toast(ups.length ? "명단을 저장했어요" : "바뀐 것이 없어요");
+  document.getElementById("attRoster").blur();
+  Store.loadAll(true);
+});
+
 /* 탭, 달 이동 */
 function switchTab(which) {
-  for (const [k, tab, pane] of [["day", "tabDay", "paneDay"], ["memo", "tabMemo", "paneMemo"], ["todo", "tabTodo", "paneTodo"]]) {
+  for (const [k, tab, pane] of [["day", "tabDay", "paneDay"], ["memo", "tabMemo", "paneMemo"], ["todo", "tabTodo", "paneTodo"], ["att", "tabAtt", "paneAtt"]]) {
     document.getElementById(tab).setAttribute("aria-selected", String(k === which));
     document.getElementById(pane).hidden = k !== which;
   }
@@ -1408,6 +1687,7 @@ function switchTab(which) {
 document.getElementById("tabDay").addEventListener("click", () => switchTab("day"));
 document.getElementById("tabMemo").addEventListener("click", () => switchTab("memo"));
 document.getElementById("tabTodo").addEventListener("click", () => switchTab("todo"));
+document.getElementById("tabAtt").addEventListener("click", () => switchTab("att"));
 syncEvRemind(null); syncTodoRemind(null);
 
 /* 안드로이드 앱: 위젯에서 날짜나 ＋ 를 눌러 열렸을 때 */
@@ -1418,12 +1698,14 @@ window.onAndroidLaunch = function () {
   if (!l || !l.date) return;
   selectDate(l.date);
   if (l.action === "todo") switchTab("todo");
+  if (l.action === "attend" && state.att.ok) switchTab("att");
   if (l.action === "add") setTimeout(() => document.getElementById("evTitle").focus(), 350);
 };
 /* 안드로이드 뒤로 버튼: 수정 중이면 취소, 다른 탭이면 일정 탭으로 */
 window.onAndroidBack = function () {
   if (state.editingEvent) { resetEventForm(); return true; }
   if (state.editingTodo) { resetTodoForm(); return true; }
+  if (state.att.open) { state.att.open = null; renderAtt(); return true; }
   if (document.getElementById("paneDay").hidden) { switchTab("day"); return true; }
   if (window.scrollY > 40) { window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
   return false;

@@ -336,4 +336,7 @@
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+
+    <!-- 학급 출결 (명단이 있는 계정만 보임) -->
+    <TextView android:id="@+id/att_line" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingLeft="4dp" android:paddingRight="4dp" android:paddingTop="5dp" android:paddingBottom="2dp" android:textSize="11.5sp" android:maxLines="2" android:ellipsize="end" android:textColor="@color/w_ink" android:visibility="gone" />
 </LinearLayout>
