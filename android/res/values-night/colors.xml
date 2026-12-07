@@ -12,5 +12,7 @@
     <color name="c_work">#84AAF0</color>
     <color name="c_personal">#62C89C</color>
     <color name="c_etc">#E5B35C</color>
+    <color name="w_att_absent">#FF7B71</color>
+    <color name="w_att_late">#E5B35C</color>
     <color name="status_bar">#11151B</color>
 </resources>

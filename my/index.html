@@ -34,6 +34,7 @@
   --personal: #2B8660;
   --etc: #B0741A;
   --today-ring: #3B4BA8;
+  --att-absent: #B02F28; --att-late: #87570F;   /* 출결 배지 글씨: 옅은 바탕 위에서도 4.5:1 이상 */
   --wx-sun: #E39B1B; --wx-cloud: #DCE3EC; --wx-cloud-edge: #9AA7B6; --wx-rain: #3A7BD5;
   --font-display: "Nanum Myeongjo", "Noto Serif KR", serif;
   --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -44,13 +45,13 @@
   :root:not([data-theme="light"]) {
     --bg: #11151B; --surface: #1A2029; --surface-2: #202834; --ink: #E5E9EF; --muted: #93A0B0;
     --line: #2B3441; --accent: #9DA9FF; --accent-soft: #262D4D; --holiday: #FF7B71; --saturday: #84AAF0;
-    --work: #84AAF0; --personal: #62C89C; --etc: #E5B35C; --today-ring: #9DA9FF; --wx-sun: #F2B53A; --wx-cloud: #4A5566; --wx-cloud-edge: #7D8A9C; --wx-rain: #6FA8F5; color-scheme: dark;
+    --work: #84AAF0; --personal: #62C89C; --etc: #E5B35C; --today-ring: #9DA9FF; --att-absent: #FF7B71; --att-late: #E5B35C; --wx-sun: #F2B53A; --wx-cloud: #4A5566; --wx-cloud-edge: #7D8A9C; --wx-rain: #6FA8F5; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #11151B; --surface: #1A2029; --surface-2: #202834; --ink: #E5E9EF; --muted: #93A0B0;
   --line: #2B3441; --accent: #9DA9FF; --accent-soft: #262D4D; --holiday: #FF7B71; --saturday: #84AAF0;
-  --work: #84AAF0; --personal: #62C89C; --etc: #E5B35C; --today-ring: #9DA9FF; --wx-sun: #F2B53A; --wx-cloud: #4A5566; --wx-cloud-edge: #7D8A9C; --wx-rain: #6FA8F5; color-scheme: dark;
+  --work: #84AAF0; --personal: #62C89C; --etc: #E5B35C; --today-ring: #9DA9FF; --att-absent: #FF7B71; --att-late: #E5B35C; --wx-sun: #F2B53A; --wx-cloud: #4A5566; --wx-cloud-edge: #7D8A9C; --wx-rain: #6FA8F5; color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -178,19 +179,22 @@ a.btn { color: var(--ink); text-decoration: none; display: inline-flex; align-it
 .att-sum b { color: var(--ink); font-weight: 600; }
 .att-hint { margin: 0; font-size: 12px; color: var(--muted); }
 .att-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.att-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: var(--surface); padding: 8px 10px; min-height: 40px; }
+.att-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: var(--surface); padding: 8px 10px; min-height: 44px; }
 .att-row:first-child { border-top: 0; }
 .att-row:hover { background: var(--surface-2); }
-.att-row[aria-expanded="true"] { background: var(--accent-soft); }
+.att-row[aria-expanded="true"] { background: var(--accent-soft); --att-detail: var(--ink); }
 .att-row .no { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-align: right; }
 .att-row .nm { font-weight: 500; overflow-wrap: anywhere; }
-.att-row .nm small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att-row .nm small { display: block; font-weight: 400; font-size: 12px; color: var(--att-detail, var(--muted)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .att-badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent; color: var(--muted); white-space: nowrap; }
-.att-badge.absent { color: var(--holiday); border-color: var(--holiday); background: color-mix(in srgb, var(--holiday) 10%, transparent); font-weight: 600; }
-.att-badge.late, .att-badge.early, .att-badge.result { color: var(--etc); border-color: var(--etc); background: color-mix(in srgb, var(--etc) 10%, transparent); font-weight: 600; }
+.att-badge.absent { color: var(--att-absent); border-color: var(--att-absent); background: color-mix(in srgb, var(--holiday) 10%, transparent); font-weight: 600; }
+.att-badge.late, .att-badge.early, .att-badge.result { color: var(--att-late); border-color: var(--att-late); background: color-mix(in srgb, var(--etc) 10%, transparent); font-weight: 600; }
 .att-edit { border-top: 1px solid var(--line); background: var(--surface-2); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
-.seg button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13px; min-height: 34px; }
+.seg button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; font-size: 14px; min-height: 44px; }
+.seg.att-st { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.seg.att-st button { padding-inline: 0; }
+.att-edit .actions .btn { min-height: 44px; padding-inline: 18px; }
 .seg button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .att-box summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 4px 0; }
 .att-box[open] summary { margin-bottom: 8px; }
@@ -199,7 +203,7 @@ a.btn { color: var(--ink); text-decoration: none; display: inline-flex; align-it
 .att-table th:nth-child(2), .att-table td:nth-child(2) { text-align: left; }
 .att-table th { font-weight: 500; color: var(--muted); font-size: 12px; }
 .att-log { margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
-.ev.att-chip { background: transparent; color: var(--holiday); border: 0; padding-left: 0; font-weight: 600; }
+.ev.att-chip { background: transparent; color: var(--att-absent); border: 0; padding-left: 0; font-weight: 600; }
 .empty { color: var(--muted); font-size: 13px; padding: 14px; border: 1px dashed var(--line); border-radius: 8px; text-align: center; }
 
 form.editor { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
@@ -1553,7 +1557,7 @@ function attEditor(st, r) {
   const box = document.createElement("div");
   box.className = "att-edit";
   let status = r ? r.status : "present", kind = r ? r.kind : null;
-  const seg = document.createElement("div"); seg.className = "seg"; seg.setAttribute("aria-label", "출결");
+  const seg = document.createElement("div"); seg.className = "seg att-st"; seg.setAttribute("aria-label", "출결");
   const kseg = document.createElement("div"); kseg.className = "seg"; kseg.setAttribute("aria-label", "구분");
   const kField = document.createElement("div"); kField.className = "field";
   const kl = document.createElement("span"); kl.className = "lbl"; kl.textContent = "구분 (선택)";

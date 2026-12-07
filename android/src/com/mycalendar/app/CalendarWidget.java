@@ -270,7 +270,7 @@ public class CalendarWidget extends AppWidgetProvider {
                     if (sb.length() > 0) sb.append("\n");
                     int s0 = sb.length();
                     sb.append(attShort(atl, false));
-                    sb.setSpan(new ForegroundColorSpan(inMonth ? holidayColor : faint), s0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    sb.setSpan(new ForegroundColorSpan(inMonth ? c.getColor(R.color.w_att_absent) : faint), s0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), s0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
                 List<Item> items = byDate.get(key);
@@ -342,7 +342,7 @@ public class CalendarWidget extends AppWidgetProvider {
                     al.append(" · ");
                     int s0 = al.length();
                     al.append(attLabel(o.optString("status")));
-                    al.setSpan(new ForegroundColorSpan("absent".equals(o.optString("status")) ? holidayColor : c.getColor(R.color.c_etc)), s0, al.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    al.setSpan(new ForegroundColorSpan(c.getColor("absent".equals(o.optString("status")) ? R.color.w_att_absent : R.color.w_att_late)), s0, al.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     al.append(" ").append(o.optString("name"));
                     String why = o.isNull("reason") ? "" : o.optString("reason", "");
                     if (why.length() > 0) {
