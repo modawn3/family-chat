@@ -505,7 +505,7 @@ create table if not exists public.class_attendance (
   user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
   student_id  uuid not null references public.class_students(id) on delete cascade,
   date        date not null,
-  status      text not null check (status in ('absent','late','early','result')),  -- 결석·지각·조퇴·결과
+  status      text not null check (status in ('absent','late','early','result','unknown')),  -- 결석·지각·조퇴·결과·미확인
   kind        text check (kind in ('sick','unexcused','other','approved')),         -- 질병·미인정·기타·출석인정 (선택)
   reason      text,                                                                  -- 사유 메모
   created_at  timestamptz not null default now(),
@@ -531,6 +531,10 @@ revoke all on public.class_students, public.class_attendance from anon, authenti
 grant select on public.class_students, public.class_attendance to anon;
 grant select, insert, update, delete on public.class_students, public.class_attendance to authenticated;
 grant select, insert, update, delete on public.class_students, public.class_attendance to service_role;
+-- 업데이트 011: 미확인 추가 (예전에 만든 표의 규칙도 바꿈)
+alter table public.class_attendance drop constraint if exists class_attendance_status_check;
+alter table public.class_attendance add constraint class_attendance_status_check
+  check (status in ('absent','late','early','result','unknown'));
 
 -- ---------------------------------------------------------------------
 -- 3) 처음 공휴일 (2026~2027). sync-holidays 함수가 공식 자료로 덮어써요

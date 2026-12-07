@@ -342,7 +342,8 @@ public class CalendarWidget extends AppWidgetProvider {
                     al.append(" · ");
                     int s0 = al.length();
                     al.append(attLabel(o.optString("status")));
-                    al.setSpan(new ForegroundColorSpan(c.getColor("absent".equals(o.optString("status")) ? R.color.w_att_absent : R.color.w_att_late)), s0, al.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    String stt = o.optString("status");
+                    al.setSpan(new ForegroundColorSpan(c.getColor("absent".equals(stt) ? R.color.w_att_absent : "unknown".equals(stt) ? R.color.w_accent : R.color.w_att_late)), s0, al.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     al.append(" ").append(o.optString("name"));
                     String why = o.isNull("reason") ? "" : o.optString("reason", "");
                     if (why.length() > 0) {
@@ -382,13 +383,14 @@ public class CalendarWidget extends AppWidgetProvider {
         if ("late".equals(status)) return "지각";
         if ("early".equals(status)) return "조퇴";
         if ("result".equals(status)) return "결과";
+        if ("unknown".equals(status)) return "미확인";
         return "출석";
     }
 
     /** "결1 지2" */
     static String attShort(List<JSONObject> l, boolean longForm) {
         StringBuilder b = new StringBuilder();
-        for (String k : new String[]{"absent", "late", "early", "result"}) {
+        for (String k : new String[]{"absent", "late", "early", "result", "unknown"}) {
             int n = 0;
             for (JSONObject o : l) if (k.equals(o.optString("status"))) n++;
             if (n == 0) continue;

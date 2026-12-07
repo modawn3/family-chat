@@ -194,15 +194,18 @@ a.btn { color: var(--ink); text-decoration: none; display: inline-flex; align-it
 .att-bulk-bar { border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 8px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); z-index: 2; box-shadow: 0 6px 20px rgb(0 0 0 / .18); }
 .att-bulk-more summary { cursor: pointer; font-size: 13px; color: var(--ink); min-height: 32px; display: flex; align-items: center; }
 .att-bulk-more[open] { display: flex; flex-direction: column; gap: 8px; }
-.att-bulk-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
+.att-bulk-head { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.att-bulk-head .spacer { flex: 1; }
+.att-bulk-bar .actions .btn { flex: 1; padding-inline: 6px; white-space: nowrap; }
 .att-bulk-bar input[type="text"] { background: var(--surface); }
 .att-row .pick { width: 20px; height: 20px; border: 2px solid var(--muted); border-radius: 5px; display: grid; place-items: center; font-size: 13px; line-height: 1; color: transparent; justify-self: end; }
 .att-row[aria-pressed="true"] { background: var(--accent-soft); }
 .att-row[aria-pressed="true"] .pick { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.att-badge.unknown { color: var(--accent); border-color: var(--accent); border-style: dashed; background: var(--accent-soft); font-weight: 600; }
 .att-edit { border-top: 1px solid var(--line); background: var(--surface-2); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .seg button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; font-size: 14px; min-height: 44px; }
-.seg.att-st { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.seg.att-st { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .seg.att-st button { padding-inline: 0; }
 .att-edit .actions .btn { min-height: 44px; padding-inline: 18px; }
 .seg button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
@@ -393,20 +396,19 @@ html, body { margin: 0; }
         <h2 class="day-title" id="attTitle"></h2>
         <div class="att-sum" id="attSum"></div>
       </div>
-      <p class="att-hint" id="attHint">기록이 없는 학생은 출석이에요. 이름을 눌러 결석·지각·조퇴·결과와 사유를 적으세요.</p>
+      <p class="att-hint" id="attHint">기록이 없는 학생은 출석이에요. 이름을 눌러 결석·지각·조퇴·결과·미확인과 사유를 적으세요.</p>
       <div class="att-bulk" id="attBulkStart"><button type="button" class="btn" id="attPickBtn">여러 명 한 번에</button></div>
       <div class="att-list" id="attList"></div>
       <div class="att-bulk-bar" id="attBulkBar" hidden>
-        <div class="att-bulk-head"><span id="attPickCount">0명 고름</span><button type="button" class="btn" id="attPickAll">전체 선택</button></div>
-        <details class="att-bulk-more" id="attBulkMore"><summary>결석 구분·사유 적기 (선택)</summary>
+        <div class="att-bulk-head"><span id="attPickCount">0명 고름</span><span class="spacer"></span><button type="button" class="btn" id="attPickAll">전체 선택</button><button type="button" class="btn" id="attPickCancel">취소</button></div>
+        <details class="att-bulk-more" id="attBulkMore"><summary>구분·사유 적기 (결석·미확인일 때, 선택)</summary>
           <div class="field"><span class="lbl">구분</span><div class="seg" id="attBulkKind"></div></div>
           <div class="field"><label for="attBulkReason">사유 메모</label><input type="text" id="attBulkReason" maxlength="200" placeholder="예: 체험학습, 학교 행사"></div>
         </details>
         <div class="actions">
           <button type="button" class="btn primary" id="attBulkAbsent">결석으로</button>
+          <button type="button" class="btn" id="attBulkUnknown">미확인으로</button>
           <button type="button" class="btn" id="attBulkPresent">출석으로</button>
-          <span class="spacer"></span>
-          <button type="button" class="btn" id="attPickCancel">취소</button>
         </div>
       </div>
       <details class="att-box" id="attMonthBox">
@@ -1507,9 +1509,9 @@ document.getElementById("memoSearch").addEventListener("input", e => { state.mem
    학급 출결 (업데이트 10): 학생 명단이 있는 계정에만 「출결」 탭이 보임.
    기록이 없는 학생은 출석. 결석·지각·조퇴·결과만 한 줄씩 저장
    ========================================================= */
-const ATT = { present: "출석", absent: "결석", late: "지각", early: "조퇴", result: "결과" };
+const ATT = { present: "출석", absent: "결석", late: "지각", early: "조퇴", result: "결과", unknown: "미확인" };
 const ATT_KIND = { sick: "질병", unexcused: "미인정", other: "기타", approved: "출석인정" };
-const ATT_ORDER = ["absent", "late", "early", "result"];
+const ATT_ORDER = ["absent", "late", "early", "result", "unknown"];
 const studentOf = r => state.att.students.find(x => x.id === r.student_id) || null;
 const activeStudents = () => state.att.students.filter(x => x.active).sort((a, b) => a.num - b.num);
 function attOn(dateStr) {
@@ -1541,7 +1543,7 @@ function renderAtt() {
   const recs = attOn(state.selected);
   const byStudent = {};
   recs.forEach(r => byStudent[r.student_id] = r);
-  const absent = recs.filter(r => r.status === "absent" && byStudent[r.student_id]).length;
+  const absent = recs.filter(r => (r.status === "absent" || r.status === "unknown") && byStudent[r.student_id]).length;
   const sum = document.getElementById("attSum");
   const off = HOLIDAYS[state.selected] || d.getDay() === 0 || d.getDay() === 6;
   if (!recs.length) sum.textContent = `${students.length}명 모두 출석` + (off ? " (쉬는 날)" : "");
@@ -1642,7 +1644,7 @@ async function saveAtt(st, status, kind, reason) {
   } else {
     const row = { student_id: st.id, date, status, kind: kind || null, reason: reason || null, updated_at: nowIso() };
     const { data, error } = await sb.from("class_attendance").upsert(row, { onConflict: "student_id,date" }).select().single();
-    if (error) { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); return false; }
+    if (error) { toast(status === "unknown" && /check/i.test(error.message || "") ? "미확인은 DB 업데이트(011) 후에 저장할 수 있어요." : "저장하지 못했어요. 인터넷 연결을 확인해 주세요."); return false; }
     state.att.records = state.att.records.filter(r => r !== old).concat(data);
   }
   notifyAndroid();
@@ -1657,13 +1659,14 @@ function renderAttBulk(students) {
   document.getElementById("attBulkBar").hidden = !pick;
   document.getElementById("attHint").textContent = pick
     ? "학생을 눌러 고른 뒤 아래 버튼을 누르세요. 고른 학생 모두에게 한 번에 적용돼요."
-    : "기록이 없는 학생은 출석이에요. 이름을 눌러 결석·지각·조퇴·결과와 사유를 적으세요.";
+    : "기록이 없는 학생은 출석이에요. 이름을 눌러 결석·지각·조퇴·결과·미확인과 사유를 적으세요.";
   if (!pick) return;
   const all = students.length && students.every(x => pick.has(x.id));
   document.getElementById("attPickCount").textContent = `${pick.size}명 고름`;
   document.getElementById("attPickAll").textContent = all ? "전체 해제" : "전체 선택";
   document.getElementById("attBulkAbsent").disabled = !pick.size;
   document.getElementById("attBulkPresent").disabled = !pick.size;
+  document.getElementById("attBulkUnknown").disabled = !pick.size;
   document.querySelectorAll("#attBulkKind button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === bulkKind)));
 }
 for (const [k, label] of Object.entries(ATT_KIND)) {
@@ -1682,7 +1685,7 @@ document.getElementById("attPickAll").addEventListener("click", () => {
 async function bulkApply(status) {
   const ids = [...state.att.pick], date = state.selected;
   if (!ids.length) return;
-  const btns = [document.getElementById("attBulkAbsent"), document.getElementById("attBulkPresent")];
+  const btns = ["attBulkAbsent", "attBulkPresent", "attBulkUnknown"].map(x => document.getElementById(x));
   btns.forEach(b => b.disabled = true);
   let error;
   if (status === "present") {
@@ -1696,7 +1699,7 @@ async function bulkApply(status) {
     if (!error) state.att.records = state.att.records.filter(r => !(r.date === date && ids.includes(r.student_id))).concat(res.data);
   }
   btns.forEach(b => b.disabled = false);
-  if (error) { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요."); return; }
+  if (error) { toast(status === "unknown" && /check/i.test(error.message || "") ? "미확인은 DB 업데이트(011) 후에 저장할 수 있어요." : "저장하지 못했어요. 인터넷 연결을 확인해 주세요."); return; }
   toast(`${ids.length}명을 ${ATT[status]}으로 저장했어요`);
   notifyAndroid();
   state.att.pick = null; bulkKind = null; document.getElementById("attBulkReason").value = ""; document.getElementById("attBulkMore").open = false;
@@ -1704,6 +1707,7 @@ async function bulkApply(status) {
 }
 document.getElementById("attBulkAbsent").addEventListener("click", () => bulkApply("absent"));
 document.getElementById("attBulkPresent").addEventListener("click", () => bulkApply("present"));
+document.getElementById("attBulkUnknown").addEventListener("click", () => bulkApply("unknown"));
 
 // 선택한 날짜가 있는 달의 요약: 학생별 횟수 + 날짜별 기록
 function renderAttMonth() {
@@ -1713,15 +1717,15 @@ function renderAttMonth() {
   const recs = state.att.records.filter(r => r.date.startsWith(prefix))
     .sort((a, b) => a.date.localeCompare(b.date) || ((studentOf(a) || {}).num || 0) - ((studentOf(b) || {}).num || 0));
   const box = document.getElementById("attMonth");
-  if (!recs.length) { box.innerHTML = '<div class="empty">이 달에는 결석·지각·조퇴·결과 기록이 없어요.</div>'; return; }
+  if (!recs.length) { box.innerHTML = '<div class="empty">이 달에는 결석·지각·조퇴·결과·미확인 기록이 없어요.</div>'; return; }
   const per = new Map();
   for (const r of recs) {
     const st = studentOf(r); if (!st) continue;
-    if (!per.has(st.id)) per.set(st.id, { st, absent: 0, late: 0, early: 0, result: 0 });
+    if (!per.has(st.id)) per.set(st.id, { st, absent: 0, late: 0, early: 0, result: 0, unknown: 0 });
     per.get(st.id)[r.status]++;
   }
   const table = document.createElement("table"); table.className = "att-table";
-  table.innerHTML = "<thead><tr><th>번호</th><th>이름</th><th>결석</th><th>지각</th><th>조퇴</th><th>결과</th></tr></thead>";
+  table.innerHTML = "<thead><tr><th>번호</th><th>이름</th><th>결석</th><th>지각</th><th>조퇴</th><th>결과</th><th>미확인</th></tr></thead>";
   const tb = document.createElement("tbody");
   [...per.values()].sort((a, b) => a.st.num - b.st.num).forEach(p => {
     const tr = document.createElement("tr");
