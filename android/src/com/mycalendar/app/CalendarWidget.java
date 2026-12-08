@@ -400,16 +400,18 @@ public class CalendarWidget extends AppWidgetProvider {
         return null;
     }
 
-    /** 내 달력과 같은 기준: 질병결석 3일 연속 + 생리 인정결석 한 달 2번 이상 (학생 수) */
+    /** 내 달력과 같은 기준: 질병결석 3일 연속 + 생리 출석인정(결석·지각·조퇴·결과) 한 달 2번 이상 */
     static int attAlertCount(JSONArray att, JSONObject holidays, String month) {
         if (att == null) return 0;
         Map<String, List<String>> sick = new HashMap<String, List<String>>();
         Map<String, Integer> period = new HashMap<String, Integer>();
         for (int i = 0; i < att.length(); i++) {
             JSONObject o = att.optJSONObject(i);
-            if (o == null || !"absent".equals(o.optString("status"))) continue;
+            if (o == null) continue;
+            String stt = o.optString("status");
+            if ("unknown".equals(stt)) continue;
             String who = o.optInt("num") + " " + o.optString("name"), date = o.optString("date"), kind = o.isNull("kind") ? "" : o.optString("kind");
-            if ("sick".equals(kind)) {
+            if ("sick".equals(kind) && "absent".equals(stt)) {
                 List<String> l = sick.get(who);
                 if (l == null) { l = new ArrayList<String>(); sick.put(who, l); }
                 l.add(date);

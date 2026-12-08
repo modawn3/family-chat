@@ -1535,7 +1535,7 @@ function attShort(recs, long) {
 }
 /* 확인 필요 알림
    (1) 질병결석이 학교 가는 날(주말·공휴일 제외) 기준 3일 이상 연속
-   (2) 출석인정 결석인데 사유에 "생리"가 들어간 날이 한 달에 2번 이상 */
+   (2) 출석인정(결석·지각·조퇴·결과)인데 사유에 "생리"가 들어간 날이 한 달에 2번 이상 */
 const isSchoolDay = key => { const d = parseYmd(key); return d.getDay() !== 0 && d.getDay() !== 6 && !HOLIDAYS[key]; };
 function nextSchoolDay(key) {
   let d = parseYmd(key);
@@ -1561,10 +1561,11 @@ function attAlerts(prefix) {
       else { flush(); run = [k]; }
     }
     flush();
-    // (2) 생리 인정결석 한 달 2번 이상
-    const period = mine.filter(r => r.date.startsWith(prefix) && r.status === "absent" && r.kind === "approved" && /생리/.test(r.reason || "")).map(r => r.date);
+    // (2) 생리 출석인정(결석·지각·조퇴·결과 합쳐서) 한 달 2번 이상
+    const pr = mine.filter(r => r.date.startsWith(prefix) && r.status !== "unknown" && r.kind === "approved" && /생리/.test(r.reason || ""));
+    const period = pr.map(r => r.date);
     if (period.length > 1) {
-      out.push({ st, text: `생리 인정결석 ${Number(prefix.slice(5))}월 ${period.length}번`, why: `${period.map(md).join(", ")} · 한 달 1번 초과` });
+      out.push({ st, text: `생리 출석인정 ${Number(prefix.slice(5))}월 ${period.length}번`, why: `${pr.map(r => md(r.date) + " " + ATT[r.status]).join(", ")} · 한 달 1번 초과` });
       period.forEach(k => marks[st.id + "|" + k] = (marks[st.id + "|" + k] ? marks[st.id + "|" + k] + " · " : "") + "생리 월 1번 초과");
     }
   }
