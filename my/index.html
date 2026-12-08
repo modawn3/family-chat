@@ -136,6 +136,7 @@ a.btn { color: var(--ink); text-decoration: none; display: inline-flex; align-it
 @media (max-width: 640px) {
   .cell { min-height: 64px; padding: 4px 3px; }
   .ev { font-size: 0; height: 5px; padding: 0; border-left-width: 0; background: var(--c); }
+  .cell .ev.att-chip { background: var(--att-absent); }
   .hname { font-size: 10px; }
   .month-title .m { font-size: 32px; }
   .dow div { padding: 6px 4px; }
@@ -177,6 +178,12 @@ a.btn { color: var(--ink); text-decoration: none; display: inline-flex; align-it
 /* 출결 */
 .att-sum { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .att-sum b { color: var(--ink); font-weight: 600; }
+.att-alerts { border: 1px solid var(--att-absent); border-left-width: 1px; background: color-mix(in srgb, var(--holiday) 7%, var(--surface)); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.att-alerts h3 { margin: 0; font-size: 14px; font-weight: 650; color: var(--att-absent); }
+.att-alerts ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink); }
+.att-alerts li b { font-weight: 600; }
+.att-alerts .why { color: var(--muted); font-size: 12px; }
+.att-row .nm .warn { color: var(--att-absent); font-weight: 600; }
 .att-hint { margin: 0; font-size: 12px; color: var(--muted); }
 .att-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .att-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: var(--surface); padding: 8px 10px; min-height: 44px; }
@@ -198,6 +205,7 @@ a.btn { color: var(--ink); text-decoration: none; display: inline-flex; align-it
 .att-bulk-head .spacer { flex: 1; }
 .att-bulk-bar .actions .btn { flex: 1; padding-inline: 6px; white-space: nowrap; }
 .att-bulk-bar input[type="text"] { background: var(--surface); }
+#attReason[aria-invalid="true"], #attBulkReason[aria-invalid="true"] { border-color: var(--att-absent); box-shadow: 0 0 0 1px var(--att-absent); }
 .att-row .pick { width: 20px; height: 20px; border: 2px solid var(--muted); border-radius: 5px; display: grid; place-items: center; font-size: 13px; line-height: 1; color: transparent; justify-self: end; }
 .att-row[aria-pressed="true"] { background: var(--accent-soft); }
 .att-row[aria-pressed="true"] .pick { background: var(--accent); border-color: var(--accent); color: var(--surface); }
@@ -396,14 +404,15 @@ html, body { margin: 0; }
         <h2 class="day-title" id="attTitle"></h2>
         <div class="att-sum" id="attSum"></div>
       </div>
+      <div class="att-alerts" id="attAlerts" role="status" hidden></div>
       <p class="att-hint" id="attHint">기록이 없는 학생은 출석이에요. 이름을 눌러 결석·지각·조퇴·결과·미확인과 사유를 적으세요.</p>
       <div class="att-bulk" id="attBulkStart"><button type="button" class="btn" id="attPickBtn">여러 명 한 번에</button></div>
       <div class="att-list" id="attList"></div>
       <div class="att-bulk-bar" id="attBulkBar" hidden>
         <div class="att-bulk-head"><span id="attPickCount">0명 고름</span><span class="spacer"></span><button type="button" class="btn" id="attPickAll">전체 선택</button><button type="button" class="btn" id="attPickCancel">취소</button></div>
-        <details class="att-bulk-more" id="attBulkMore"><summary>구분·사유 적기 (결석·미확인일 때, 선택)</summary>
+        <details class="att-bulk-more" id="attBulkMore"><summary>구분·사유 적기 (결석·출석인정은 사유 필수)</summary>
           <div class="field"><span class="lbl">구분</span><div class="seg" id="attBulkKind"></div></div>
-          <div class="field"><label for="attBulkReason">사유 메모</label><input type="text" id="attBulkReason" maxlength="200" placeholder="예: 체험학습, 학교 행사"></div>
+          <div class="field"><label for="attBulkReason">사유 메모 (결석·출석인정은 필수)</label><input type="text" id="attBulkReason" maxlength="200" placeholder="예: 체험학습, 학교 행사"></div>
         </details>
         <div class="actions">
           <button type="button" class="btn primary" id="attBulkAbsent">결석으로</button>
@@ -1524,6 +1533,63 @@ function attShort(recs, long) {
   const parts = ATT_ORDER.map(k => [k, recs.filter(r => r.status === k).length]).filter(x => x[1]);
   return long ? parts.map(([k, n]) => `${ATT[k]} ${n}`).join(" · ") : parts.map(([k, n]) => ATT[k][0] + n).join(" ");
 }
+/* 확인 필요 알림
+   (1) 질병결석이 학교 가는 날(주말·공휴일 제외) 기준 3일 이상 연속
+   (2) 출석인정 결석인데 사유에 "생리"가 들어간 날이 한 달에 2번 이상 */
+const isSchoolDay = key => { const d = parseYmd(key); return d.getDay() !== 0 && d.getDay() !== 6 && !HOLIDAYS[key]; };
+function nextSchoolDay(key) {
+  let d = parseYmd(key);
+  for (let i = 0; i < 14; i++) { d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1); if (isSchoolDay(ymd(d))) return ymd(d); }
+  return null;
+}
+const md = k => `${Number(k.slice(5, 7))}/${Number(k.slice(8))}`;
+function attAlerts(prefix) {
+  const out = [], marks = {};   // marks["학생id|날짜"] = 짧은 표시
+  for (const st of activeStudents()) {
+    const mine = state.att.records.filter(r => r.student_id === st.id).sort((a, b) => a.date.localeCompare(b.date));
+    // (1) 질병결석 연속
+    const sick = mine.filter(r => r.status === "absent" && r.kind === "sick").map(r => r.date);
+    let run = [];
+    const flush = () => {
+      if (run.length >= 3 && run.some(k => k.startsWith(prefix))) {
+        out.push({ st, text: `질병결석 ${run.length}일 연속`, why: `${md(run[0])}~${md(run[run.length - 1])} · 진단서 등 증빙 확인` });
+        run.forEach(k => marks[st.id + "|" + k] = `질병결석 ${run.length}일 연속`);
+      }
+    };
+    for (const k of sick) {
+      if (run.length && nextSchoolDay(run[run.length - 1]) === k) run.push(k);
+      else { flush(); run = [k]; }
+    }
+    flush();
+    // (2) 생리 인정결석 한 달 2번 이상
+    const period = mine.filter(r => r.date.startsWith(prefix) && r.status === "absent" && r.kind === "approved" && /생리/.test(r.reason || "")).map(r => r.date);
+    if (period.length > 1) {
+      out.push({ st, text: `생리 인정결석 ${Number(prefix.slice(5))}월 ${period.length}번`, why: `${period.map(md).join(", ")} · 한 달 1번 초과` });
+      period.forEach(k => marks[st.id + "|" + k] = (marks[st.id + "|" + k] ? marks[st.id + "|" + k] + " · " : "") + "생리 월 1번 초과");
+    }
+  }
+  out.sort((a, b) => a.st.num - b.st.num);
+  return { list: out, marks };
+}
+function renderAttAlerts(alerts) {
+  const box = document.getElementById("attAlerts");
+  box.hidden = !alerts.list.length;
+  if (!alerts.list.length) return;
+  const h = document.createElement("h3"); h.textContent = `⚠ 확인 필요 ${alerts.list.length}건 (${Number(state.selected.slice(5, 7))}월)`;
+  const ul = document.createElement("ul");
+  for (const a of alerts.list) {
+    const li = document.createElement("li");
+    const b = document.createElement("b"); b.textContent = `${a.st.num} ${a.st.name}`;
+    const why = document.createElement("div"); why.className = "why"; why.textContent = a.why;
+    li.append(b, " · " + a.text, why);
+    ul.appendChild(li);
+  }
+  box.replaceChildren(h, ul);
+}
+
+// 결석이거나 출석인정이면 사유 메모를 꼭 적어야 함
+const needsReason = (status, kind) => status === "absent" || (status !== "present" && kind === "approved");
+
 function attDetail(r) {
   return [r.kind ? ATT_KIND[r.kind] : "", r.reason ? r.reason.replace(/\s+/g, " ") : ""].filter(Boolean).join(" · ");
 }
@@ -1553,6 +1619,8 @@ function renderAtt() {
     sum.append(`${students.length}명 중 `, b, " · " + attShort(recs, true));
   }
 
+  const alerts = attAlerts(state.selected.slice(0, 7));
+  renderAttAlerts(alerts);
   const list = document.getElementById("attList");
   const rows = [];
   for (const st of students) {
@@ -1564,7 +1632,12 @@ function renderAtt() {
     else row.setAttribute("aria-expanded", String(state.att.open === st.id));
     const no = document.createElement("span"); no.className = "no"; no.textContent = st.num;
     const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = st.name;
-    if (r && attDetail(r)) { const sm = document.createElement("small"); sm.textContent = attDetail(r); nm.appendChild(sm); }
+    const warn = alerts.marks[st.id + "|" + state.selected];
+    if ((r && attDetail(r)) || warn) {
+      const sm = document.createElement("small"); sm.textContent = r ? attDetail(r) : "";
+      if (warn) { const w = document.createElement("span"); w.className = "warn"; w.textContent = (sm.textContent ? " · " : "") + "⚠ " + warn; sm.appendChild(w); }
+      nm.appendChild(sm);
+    }
     const badge = document.createElement("span");
     badge.className = "att-badge" + (r ? " " + r.status : "");
     badge.textContent = r ? ATT[r.status] : "출석";
@@ -1600,6 +1673,7 @@ function attEditor(st, r) {
     kseg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === kind)));
     kField.hidden = status === "present";
     rField.hidden = status === "present";
+    rl.textContent = needsReason(status, kind) ? "사유 메모 (필수)" : "사유 메모 (선택)";
   };
   for (const [k, label] of Object.entries(ATT)) {
     const b = document.createElement("button"); b.type = "button"; b.dataset.v = k; b.textContent = label;
@@ -1615,6 +1689,7 @@ function attEditor(st, r) {
   const rl = document.createElement("label"); rl.textContent = "사유 메모"; rl.htmlFor = "attReason";
   const reason = document.createElement("input"); reason.type = "text"; reason.id = "attReason"; reason.maxLength = 200;
   reason.placeholder = "예: 감기로 병원 진료, 체험학습"; reason.value = r && r.reason ? r.reason : "";
+  reason.addEventListener("input", () => reason.removeAttribute("aria-invalid"));
   rField.append(rl, reason);
   const actions = document.createElement("div"); actions.className = "actions";
   const save = document.createElement("button"); save.type = "button"; save.className = "btn primary"; save.textContent = "저장";
@@ -1626,6 +1701,11 @@ function attEditor(st, r) {
   reason.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); save.click(); } });
   save.addEventListener("click", async () => {
     save.disabled = true;
+    if (needsReason(status, kind) && !reason.value.trim()) {
+      reason.setAttribute("aria-invalid", "true"); reason.focus();
+      toast(status === "absent" ? "결석은 사유를 꼭 적어 주세요" : "출석인정은 사유를 꼭 적어 주세요");
+      save.disabled = false; return;
+    }
     const ok = await saveAtt(st, status, kind, reason.value.trim());
     save.disabled = false;
     if (ok) { state.att.open = null; render(); toast(`${st.name} · ${ATT[status]} 저장했어요`); }
@@ -1685,6 +1765,14 @@ document.getElementById("attPickAll").addEventListener("click", () => {
 async function bulkApply(status) {
   const ids = [...state.att.pick], date = state.selected;
   if (!ids.length) return;
+  const rEl = document.getElementById("attBulkReason");
+  if (needsReason(status, bulkKind) && !rEl.value.trim()) {
+    document.getElementById("attBulkMore").open = true;
+    rEl.setAttribute("aria-invalid", "true"); rEl.focus();
+    toast(status === "absent" ? "결석은 사유를 꼭 적어 주세요" : "출석인정은 사유를 꼭 적어 주세요");
+    return;
+  }
+  rEl.removeAttribute("aria-invalid");
   const btns = ["attBulkAbsent", "attBulkPresent", "attBulkUnknown"].map(x => document.getElementById(x));
   btns.forEach(b => b.disabled = true);
   let error;
@@ -1706,6 +1794,7 @@ async function bulkApply(status) {
   render();
 }
 document.getElementById("attBulkAbsent").addEventListener("click", () => bulkApply("absent"));
+document.getElementById("attBulkReason").addEventListener("input", e => e.target.removeAttribute("aria-invalid"));
 document.getElementById("attBulkPresent").addEventListener("click", () => bulkApply("present"));
 document.getElementById("attBulkUnknown").addEventListener("click", () => bulkApply("unknown"));
 

@@ -330,6 +330,13 @@ public class CalendarWidget extends AppWidgetProvider {
             SpannableStringBuilder al = new SpannableStringBuilder();
             al.append("오늘 출결");
             al.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, al.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            int warn = attAlertCount(klass.optJSONArray("att"), holidays, today.substring(0, 7));
+            if (warn > 0) {
+                int w0 = al.length();
+                al.append(" ⚠확인 ").append(String.valueOf(warn));
+                al.setSpan(new ForegroundColorSpan(c.getColor(R.color.w_att_absent)), w0, al.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                al.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), w0, al.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
             if (tl == null || tl.isEmpty()) {
                 int s0 = al.length();
                 al.append(" · ").append(String.valueOf(klass.optInt("count"))).append("명 모두 출석");
@@ -376,6 +383,60 @@ public class CalendarWidget extends AppWidgetProvider {
             v.setViewVisibility(R.id.notice, View.GONE);
         }
         return v;
+    }
+
+    /** 학교 가는 날(주말·공휴일 아님) 중 다음 날 */
+    static String nextSchoolDay(String key, JSONObject holidays) {
+        try {
+            Calendar d = Calendar.getInstance();
+            d.setTime(new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(key));
+            for (int i = 0; i < 14; i++) {
+                d.add(Calendar.DAY_OF_MONTH, 1);
+                int w = d.get(Calendar.DAY_OF_WEEK);
+                String k = ymd(d);
+                if (w != Calendar.SATURDAY && w != Calendar.SUNDAY && holidays.optString(k, "").length() == 0) return k;
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    /** 내 달력과 같은 기준: 질병결석 3일 연속 + 생리 인정결석 한 달 2번 이상 (학생 수) */
+    static int attAlertCount(JSONArray att, JSONObject holidays, String month) {
+        if (att == null) return 0;
+        Map<String, List<String>> sick = new HashMap<String, List<String>>();
+        Map<String, Integer> period = new HashMap<String, Integer>();
+        for (int i = 0; i < att.length(); i++) {
+            JSONObject o = att.optJSONObject(i);
+            if (o == null || !"absent".equals(o.optString("status"))) continue;
+            String who = o.optInt("num") + " " + o.optString("name"), date = o.optString("date"), kind = o.isNull("kind") ? "" : o.optString("kind");
+            if ("sick".equals(kind)) {
+                List<String> l = sick.get(who);
+                if (l == null) { l = new ArrayList<String>(); sick.put(who, l); }
+                l.add(date);
+            }
+            String why = o.isNull("reason") ? "" : o.optString("reason", "");
+            if ("approved".equals(kind) && date.startsWith(month) && why.contains("생리")) {
+                Integer n = period.get(who);
+                period.put(who, n == null ? 1 : n + 1);
+            }
+        }
+        int count = 0;
+        for (Integer n : period.values()) if (n > 1) count++;
+        for (List<String> l : sick.values()) {
+            Collections.sort(l);
+            int run = 0; boolean inMonth = false; String prev = null;
+            for (String k : l) {
+                if (prev != null && k.equals(nextSchoolDay(prev, holidays))) { run++; }
+                else {
+                    if (run >= 3 && inMonth) count++;
+                    run = 1; inMonth = false;
+                }
+                if (k.startsWith(month)) inMonth = true;
+                prev = k;
+            }
+            if (run >= 3 && inMonth) count++;
+        }
+        return count;
     }
 
     static String attLabel(String status) {
