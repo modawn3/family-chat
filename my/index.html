@@ -410,9 +410,9 @@ html, body { margin: 0; }
       <div class="att-list" id="attList"></div>
       <div class="att-bulk-bar" id="attBulkBar" hidden>
         <div class="att-bulk-head"><span id="attPickCount">0명 고름</span><span class="spacer"></span><button type="button" class="btn" id="attPickAll">전체 선택</button><button type="button" class="btn" id="attPickCancel">취소</button></div>
-        <details class="att-bulk-more" id="attBulkMore"><summary>구분·사유 적기 (결석·출석인정은 사유 필수)</summary>
+        <details class="att-bulk-more" id="attBulkMore"><summary>구분·사유 적기 (결석·출석인정은 사유 필수, 미인정은 선택)</summary>
           <div class="field"><span class="lbl">구분</span><div class="seg" id="attBulkKind"></div></div>
-          <div class="field"><label for="attBulkReason">사유 메모 (결석·출석인정은 필수)</label><input type="text" id="attBulkReason" maxlength="200" placeholder="예: 체험학습, 학교 행사"></div>
+          <div class="field"><label for="attBulkReason">사유 메모 (결석·출석인정은 필수, 미인정은 선택)</label><input type="text" id="attBulkReason" maxlength="200" placeholder="예: 체험학습, 학교 행사"></div>
         </details>
         <div class="actions">
           <button type="button" class="btn primary" id="attBulkAbsent">결석으로</button>
@@ -1588,8 +1588,8 @@ function renderAttAlerts(alerts) {
   box.replaceChildren(h, ul);
 }
 
-// 결석이거나 출석인정이면 사유 메모를 꼭 적어야 함
-const needsReason = (status, kind) => status === "absent" || (status !== "present" && kind === "approved");
+// 결석(미인정 제외)이거나 출석인정이면 사유 메모를 꼭 적어야 함
+const needsReason = (status, kind) => (status === "absent" && kind !== "unexcused") || (status !== "present" && kind === "approved");
 
 function attDetail(r) {
   return [r.kind ? ATT_KIND[r.kind] : "", r.reason ? r.reason.replace(/\s+/g, " ") : ""].filter(Boolean).join(" · ");
